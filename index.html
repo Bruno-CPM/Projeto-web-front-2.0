@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  
+  <div class="login-container">
+    <div class="logo">
+      <h1>🏛️ Denuncia DF</h1>
+      <p>Sistema de Denúncias Administrativas</p>
+    </div>
+    
+    <h1>Bem-vindo</h1>
+    
+    <form id="formLogin">
+      <div>
+        <label for="email">Email:</label>
+        <input type="email" id="email" name="email" placeholder="seu@email.com" required autocomplete="email">
+      </div>
+      
+      <div>
+        <label for="senha">Senha:</label>
+        <input type="password" id="senha" name="senha" placeholder="••••••••" required autocomplete="current-password">
+      </div>
+      
+      <button type="submit" class="btn-primary">Entrar</button>
+    </form>
+
+    <p id="mensagem"></p>
+
+    <div class="divider"></div>
+    
+    <div class="text-center">
+      <p>Não tem conta?</p>
+      <button class="btn-secondary" onclick="window.location.href='/cadastro_usuarios.html'">Criar Conta</button>
+    </div>
+  </div>
+
+  <script>
+    document.getElementById("formLogin").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="loading"></span> Entrando...';
+      
+      const email = document.getElementById("email").value;
+      const senha = document.getElementById("senha").value;
+
+      try {
+        const resposta = await fetch("/auth/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, senha })
+        });
+
+        const dados = await resposta.json();
+        const mensagemEl = document.getElementById("mensagem");
+        mensagemEl.textContent = dados.mensagem;
+
+        if (resposta.ok) {
+          mensagemEl.style.color = '#10b981';
+          
+          // Redirecionar baseado no tipo de usuário
+          setTimeout(() => {
+            if (dados.tipo === "superadmin") {
+              window.location.href = "/home_superadmin.html";
+            } else if (dados.tipo === "admin") {
+              window.location.href = "/home_admin.html";
+            } else {
+              window.location.href = "/home_comum.html";
+            }
+          }, 500);
+        } else {
+          mensagemEl.style.color = '#ef4444';
+          submitBtn.disabled = false;
+          submitBtn.textContent = originalText;
+        }
+      } catch (error) {
+        console.error("Erro:", error);
+        document.getElementById("mensagem").textContent = "Erro de conexão com o servidor.";
+        document.getElementById("mensagem").style.color = '#ef4444';
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalText;
+      }
+    });
+  </script>
+</body>
+</html>
+

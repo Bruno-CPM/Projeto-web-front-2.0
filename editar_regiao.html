@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editar Região - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="form-container">
+    <a href="/listar_regioes.html" class="back-button">← Voltar à Lista de Regiões</a>
+    
+    <h1>🏛️ Editar Região Administrativa</h1>
+    <p class="text-center">Atualize as informações da região</p>
+
+    <form id="formEditarRegiao">
+      <input type="hidden" id="id_regiao">
+
+      <div>
+        <label for="nome_regiao">Nome da Região *</label>
+        <input type="text" id="nome_regiao" name="nome_regiao" placeholder="Ex: Águas Claras" required>
+      </div>
+      
+      <div>
+        <label for="email_regiao">Email</label>
+        <input type="email" id="email_regiao" name="email_regiao" placeholder="contato@regiao.gov.br">
+      </div>
+
+      <div>
+        <label for="telefone_regiao">Telefone</label>
+        <input type="text" id="telefone_regiao" name="telefone_regiao" placeholder="(61) 3333-4444">
+      </div>
+
+      <div>
+        <label for="endereco_regiao">Endereço</label>
+        <input type="text" id="endereco_regiao" name="endereco_regiao" placeholder="Endereço completo da administração regional">
+      </div>
+
+      <div>
+        <label for="cep_regiao">CEP</label>
+        <input type="text" id="cep_regiao" name="cep_regiao" placeholder="00000-000" maxlength="9">
+      </div>
+
+      <button type="submit" class="btn-primary">💾 Salvar Alterações</button>
+    </form>
+
+    <p id="mensagem"></p>
+  </div>
+
+  <script>
+    // Formatação de CEP
+    document.getElementById("cep_regiao").addEventListener("input", (e) => {
+      let value = e.target.value.replace(/\D/g, "");
+      if (value.length > 8) value = value.slice(0, 8);
+      value = value.replace(/(\d{5})(\d)/, "$1-$2");
+      e.target.value = value;
+    });
+
+    // Formatação de Telefone
+    document.getElementById("telefone_regiao").addEventListener("input", (e) => {
+      let value = e.target.value.replace(/\D/g, "");
+      if (value.length > 11) value = value.slice(0, 11);
+      value = value.replace(/^(\d{2})(\d)/g, "($1) $2");
+      value = value.replace(/(\d)(\d{4})$/, "$1-$2");
+      e.target.value = value;
+    });
+
+    async function carregarRegiao() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get('id');
+
+      if (!id) {
+        document.getElementById('mensagem').textContent = "❌ ID da região não informado.";
+        document.getElementById('mensagem').style.color = '#ef4444';
+        return;
+      }
+
+      try {
+        const resposta = await fetch(`/api/regioes/${id}`);
+        
+        if (!resposta.ok) {
+          throw new Error("Erro ao carregar região");
+        }
+
+        const regiao = await resposta.json();
+
+        document.getElementById('id_regiao').value = regiao.id_regiao || regiao.id;
+        document.getElementById('nome_regiao').value = regiao.nome_regiao || '';
+        document.getElementById('endereco_regiao').value = regiao.endereco_regiao || '';
+        document.getElementById('cep_regiao').value = regiao.cep_regiao || '';
+        document.getElementById('telefone_regiao').value = regiao.telefone_regiao || '';
+        document.getElementById('email_regiao').value = regiao.email_regiao || '';
+      } catch (error) {
+        console.error("Erro ao carregar região:", error);
+        document.getElementById('mensagem').textContent = "❌ Erro ao carregar dados da região.";
+        document.getElementById('mensagem').style.color = '#ef4444';
+      }
+    }
+
+    document.getElementById('formEditarRegiao').addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="loading"></span> Salvando...';
+
+      const id = document.getElementById('id_regiao').value;
+      const dados = {
+        nome_regiao: document.getElementById('nome_regiao').value,
+        endereco_regiao: document.getElementById('endereco_regiao').value,
+        cep_regiao: document.getElementById('cep_regiao').value,
+        telefone_regiao: document.getElementById('telefone_regiao').value,
+        email_regiao: document.getElementById('email_regiao').value
+      };
+
+      try {
+        const resposta = await fetch(`/api/regioes/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(dados)
+        });
+
+        const mensagemEl = document.getElementById('mensagem');
+
+        if (resposta.ok) {
+          mensagemEl.textContent = "✅ Região atualizada com sucesso! Redirecionando...";
+          mensagemEl.style.color = '#10b981';
+          
+          setTimeout(() => {
+            window.location.href = "/listar_regioes.html";
+          }, 1500);
+        } else {
+          const erro = await resposta.json().catch(() => ({}));
+          mensagemEl.textContent = "❌ " + (erro.erro || "Erro ao atualizar região.");
+          mensagemEl.style.color = '#ef4444';
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalText;
+        }
+      } catch (error) {
+        console.error("Erro:", error);
+        document.getElementById('mensagem').textContent = "❌ Erro de conexão com o servidor.";
+        document.getElementById('mensagem').style.color = '#ef4444';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    });
+
+    carregarRegiao();
+  </script>
+
+</body>
+</html>
+

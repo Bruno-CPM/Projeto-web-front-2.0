@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Listar Regiões - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  
+  <div class="container">
+    <a href="/home_superadmin.html" class="back-button">← Voltar ao Painel</a>
+    
+    <h1>🏛️ Regiões Administrativas</h1>
+
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Nome</th>
+          <th>Email</th>
+          <th>Telefone</th>
+          <th>Endereço</th>
+          <th>CEP</th>
+          <th>Ações</th>
+        </tr>
+      </thead>
+      <tbody id="tabelaRegioes">
+        <tr>
+          <td colspan="7" style="text-align: center; padding: 2rem;">
+            <span class="loading"></span> Carregando regiões...
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    async function carregarRegioes() {
+      try {
+        const resposta = await fetch('/api/regioes');
+        
+        if (!resposta.ok) {
+          throw new Error("Erro ao carregar regiões");
+        }
+
+        const regioes = await resposta.json();
+        const tabela = document.getElementById('tabelaRegioes');
+        tabela.innerHTML = '';
+
+        if (regioes.length === 0) {
+          tabela.innerHTML = `
+            <tr>
+              <td colspan="7" style="text-align: center; padding: 2rem; color: var(--text-light);">
+                Nenhuma região cadastrada.
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        regioes.forEach(r => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${r.id_regiao}</td>
+            <td><strong>${r.nome_regiao}</strong></td>
+            <td>${r.email_regiao || '—'}</td>
+            <td>${r.telefone_regiao || '—'}</td>
+            <td>${r.endereco_regiao || '—'}</td>
+            <td>${r.cep_regiao || '—'}</td>
+            <td class="table-actions">
+              <button class="btn-warning btn-small" onclick="editarRegiao(${r.id_regiao})">✏️ Editar</button>
+            </td>
+          `;
+          tabela.appendChild(tr);
+        });
+      } catch (error) {
+        console.error("Erro ao carregar regiões:", error);
+        const tabela = document.getElementById('tabelaRegioes');
+        tabela.innerHTML = `
+          <tr>
+            <td colspan="7" style="text-align: center; padding: 2rem; color: #ef4444;">
+              ❌ Erro ao carregar regiões. Tente novamente.
+            </td>
+          </tr>
+        `;
+      }
+    }
+
+    function editarRegiao(id) {
+      window.location.href = `/editar_regiao.html?id=${id}`;
+    }
+
+    carregarRegioes();
+  </script>
+</body>
+</html>
+

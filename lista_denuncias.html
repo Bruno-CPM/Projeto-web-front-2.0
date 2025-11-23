@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Denúncias - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  
+  <div class="container">
+    <a href="javascript:history.back()" class="back-button">← Voltar</a>
+    
+    <h1 id="titulo">📋 Denúncias</h1>
+    
+    <div id="lista-denuncias">
+      <div style="text-align: center; padding: 3rem;">
+        <span class="loading"></span>
+        <p style="margin-top: 1rem; color: var(--text-light);">Carregando denúncias...</p>
+      </div>
+    </div>
+    
+    <p id="mensagem"></p>
+  </div>
+
+  <script>
+    async function carregarDenuncias() {
+      try {
+        const res = await fetch("/auth/me", { credentials: "include" });
+        if (!res.ok) throw new Error("Sessão inválida");
+        
+        const usuario = await res.json();
+        const { id, tipo, regiaoId } = usuario;
+        let endpoint = "/api/denuncias";
+
+        if (tipo === "comum") {
+          endpoint += `?usuarioId=${id}`;
+          document.getElementById("titulo").textContent = "📋 Minhas Denúncias";
+        } else if (tipo === "admin_regiao") {
+          endpoint += `?regiaoId=${regiaoId}`;
+          document.getElementById("titulo").textContent = "📋 Denúncias da Minha Região";
+        } else if (tipo === "superadmin") {
+          document.getElementById("titulo").textContent = "📋 Todas as Denúncias";
+        }
+
+        const resposta = await fetch(endpoint, { credentials: "include" });
+        if (!resposta.ok) throw new Error("Erro ao buscar denúncias");
+
+        const denuncias = await resposta.json();
+        const container = document.getElementById("lista-denuncias");
+        container.innerHTML = "";
+
+        if (denuncias.length === 0) {
+          container.innerHTML = `
+            <div class="card" style="text-align: center; padding: 3rem;">
+              <h3 style="color: var(--text-light);">Nenhuma denúncia encontrada</h3>
+              <p>Não há denúncias cadastradas no momento.</p>
+            </div>
+          `;
+          return;
+        }
+
+        denuncias.forEach(d => {
+          const statusClass = {
+            'aberta': 'badge-aberta',
+            'em análise': 'badge-em-analise',
+            'resolvida': 'badge-resolvida',
+            'fechada': 'badge-fechada'
+          }[d.status_denuncia] || 'badge-aberta';
+
+          const tipoIcon = {
+            'seguranca': '🚨',
+            'saude': '🏥',
+            'infraestrutura': '🏗️',
+            'meio_ambiente': '🌳',
+            'transporte': '🚌',
+            'servicos_publicos': '🏛️',
+            'violencia': '⚠️',
+            'corrupcao': '💼',
+            'outros': '📋'
+          }[d.tipo_denuncia] || '📋';
+
+          const card = document.createElement("div");
+          card.className = "card";
+          card.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 1rem;">
+              <h3>${tipoIcon} ${d.tipo_denuncia || 'Não especificado'}</h3>
+              <span class="badge ${statusClass}">${d.status_denuncia || 'Aberta'}</span>
+            </div>
+            <p><strong>Descrição:</strong> ${d.descricao_denuncia}</p>
+            <p><strong>Usuário:</strong> ${d.nome_usuario || '—'}</p>
+            <p><strong>Região:</strong> ${d.nome_regiao || '—'}</p>
+            <p style="font-size: 0.875rem; color: var(--text-light);">
+              <strong>Data:</strong> ${d.data_criacao ? new Date(d.data_criacao).toLocaleString('pt-BR') : '—'}
+            </p>
+            ${d.foto_denuncia ? `<img src="${d.foto_denuncia}" alt="Foto da denúncia" style="max-width: 300px; border-radius: var(--border-radius); margin-top: 1rem;">` : ''}
+          `;
+          container.appendChild(card);
+        });
+
+      } catch (err) {
+        console.error("Erro:", err);
+        document.getElementById("lista-denuncias").innerHTML = `
+          <div class="card" style="text-align: center; padding: 3rem; border-left-color: var(--danger-color);">
+            <h3 style="color: var(--danger-color);">❌ Erro ao carregar denúncias</h3>
+            <p>Ocorreu um erro ao tentar carregar as denúncias. Tente novamente mais tarde.</p>
+          </div>
+        `;
+      }
+    }
+
+    carregarDenuncias();
+  </script>
+</body>
+</html>
+

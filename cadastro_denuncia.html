@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastrar Denúncia - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="form-container">
+    <a href="javascript:history.back()" class="back-button">← Voltar</a>
+    
+    <h1>📝 Cadastrar Nova Denúncia</h1>
+    <p class="text-center">Relate um problema na sua região</p>
+
+    <form id="formDenuncia" enctype="multipart/form-data">
+      <!-- Hidden inputs obrigatórios -->
+      <input type="hidden" id="fk_id_usuario" name="fk_id_usuario">
+      <input type="hidden" id="fk_id_regiao" name="fk_id_regiao">
+
+      <div>
+        <label for="tipo_denuncia">Tipo de Denúncia *</label>
+        <select id="tipo_denuncia" name="tipo_denuncia" required>
+          <option value="">Selecione o tipo...</option>
+          <option value="seguranca">🚨 Problemas de Segurança</option>
+          <option value="saude">🏥 Saúde Pública</option>
+          <option value="infraestrutura">🏗️ Infraestrutura Urbana</option>
+          <option value="meio_ambiente">🌳 Meio Ambiente</option>
+          <option value="transporte">🚌 Transporte e Mobilidade</option>
+          <option value="servicos_publicos">🏛️ Serviços Públicos</option>
+          <option value="violencia">⚠️ Violência ou Criminalidade</option>
+          <option value="corrupcao">💼 Corrupção / Irregularidades</option>
+          <option value="outros">📋 Outros</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="descricao_denuncia">Descrição Detalhada *</label>
+        <textarea id="descricao_denuncia" name="descricao_denuncia" 
+                  placeholder="Descreva o problema de forma detalhada: local, data, pessoas envolvidas, etc." 
+                  required></textarea>
+      </div>
+
+      <div>
+        <label for="foto_denuncia">Foto (Opcional)</label>
+        <input type="file" id="foto_denuncia" name="foto_denuncia" accept="image/*">
+        <small style="color: var(--text-light);">Anexe uma foto para ajudar na análise da denúncia</small>
+      </div>
+
+      <button type="submit" class="btn-primary">📤 Enviar Denúncia</button>
+    </form>
+
+    <p id="mensagem"></p>
+  </div>
+
+  <script>
+    // Preenche os hidden com os params da URL
+    (function inicializar() {
+      const params = new URLSearchParams(window.location.search);
+      const usuarioId = params.get('usuarioId');
+      const regiaoId = params.get('regiaoId');
+
+      console.log("URL search:", window.location.search);
+      console.log("params:", { usuarioId, regiaoId });
+
+      if (usuarioId) document.getElementById('fk_id_usuario').value = usuarioId;
+      if (regiaoId) document.getElementById('fk_id_regiao').value = regiaoId;
+
+      // Se regiaoId não veio, tentar buscar via /auth/me
+      if (!regiaoId) {
+        fetch('/auth/me', { credentials: 'include' })
+          .then(r => r.ok ? r.json() : null)
+          .then(data => {
+            if (data) {
+              const fallbackRegiao = data.regiaoId || data.fk_id_regiao || data.regiao_id;
+              if (fallbackRegiao) {
+                document.getElementById('fk_id_regiao').value = fallbackRegiao;
+                console.log('regiao preenchida via /auth/me:', fallbackRegiao);
+              }
+            }
+          })
+          .catch(() => console.warn('Não foi possível buscar /auth/me'));
+      }
+    })();
+
+    const form = document.getElementById('formDenuncia');
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="loading"></span> Enviando...';
+
+      // Validações básicas
+      const fkUsuario = document.getElementById('fk_id_usuario').value;
+      const fkRegiao = document.getElementById('fk_id_regiao').value;
+      
+      if (!fkUsuario || !fkRegiao) {
+        document.getElementById('mensagem').textContent = '❌ IDs do usuário/região não informados. Volte pela Home.';
+        document.getElementById('mensagem').style.color = '#ef4444';
+        console.log('fkUsuario, fkRegiao:', fkUsuario, fkRegiao);
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+        return;
+      }
+
+      // Construir FormData diretamente do form (inclui hidden inputs)
+      const formData = new FormData(form);
+
+      // Debug: listar conteúdo do FormData no console
+      for (const pair of formData.entries()) {
+        console.log(pair[0], '=', pair[1]);
+      }
+
+      try {
+        const resposta = await fetch('/api/denuncias', {
+          method: 'POST',
+          body: formData,
+          credentials: 'include'
+        });
+
+        const mensagemEl = document.getElementById('mensagem');
+
+        if (resposta.ok) {
+          mensagemEl.textContent = '✅ Denúncia cadastrada com sucesso! Redirecionando...';
+          mensagemEl.style.color = '#10b981';
+          
+          // Redireciona mantendo os params na URL
+          setTimeout(() => {
+            window.location.href = `/home_comum.html?usuarioId=${encodeURIComponent(fkUsuario)}&regiaoId=${encodeURIComponent(fkRegiao)}`;
+          }, 1500);
+        } else {
+          const erro = await resposta.json().catch(() => ({}));
+          mensagemEl.textContent = '❌ Erro ao cadastrar denúncia: ' + (erro.erro || 'verifique os campos.');
+          mensagemEl.style.color = '#ef4444';
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalText;
+        }
+      } catch (err) {
+        console.error('Erro no fetch:', err);
+        document.getElementById('mensagem').textContent = '❌ Erro de conexão com o servidor.';
+        document.getElementById('mensagem').style.color = '#ef4444';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    });
+  </script>
+</body>
+</html>
+

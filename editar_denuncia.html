@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Editar Denúncia - Sistema de Denúncias</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <div class="form-container">
+    <a href="javascript:history.back()" class="back-button">← Voltar</a>
+    
+    <h1>✏️ Editar Denúncia</h1>
+    <p class="text-center">Atualize as informações da denúncia</p>
+
+    <form id="formEditarDenuncia">
+      <input type="hidden" id="id_denuncia">
+
+      <div>
+        <label for="tipo_denuncia">Tipo de Denúncia *</label>
+        <select id="tipo_denuncia" name="tipo_denuncia" required>
+          <option value="seguranca">🚨 Problemas de Segurança</option>
+          <option value="saude">🏥 Saúde Pública</option>
+          <option value="infraestrutura">🏗️ Infraestrutura Urbana</option>
+          <option value="meio_ambiente">🌳 Meio Ambiente</option>
+          <option value="transporte">🚌 Transporte e Mobilidade</option>
+          <option value="servicos_publicos">🏛️ Serviços Públicos</option>
+          <option value="violencia">⚠️ Violência ou Criminalidade</option>
+          <option value="corrupcao">💼 Corrupção / Irregularidades</option>
+          <option value="outros">📋 Outros</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="descricao_denuncia">Descrição *</label>
+        <textarea id="descricao_denuncia" name="descricao_denuncia" required></textarea>
+      </div>
+
+      <div>
+        <label for="status_denuncia">Status</label>
+        <select id="status_denuncia" name="status_denuncia">
+          <option value="aberta">Aberta</option>
+          <option value="em análise">Em análise</option>
+          <option value="resolvida">Resolvida</option>
+          <option value="fechada">Fechada</option>
+        </select>
+      </div>
+
+      <div>
+        <label for="foto_denuncia">Foto (URL)</label>
+        <input type="text" id="foto_denuncia" name="foto_denuncia" placeholder="https://exemplo.com/imagem.jpg">
+        <small style="color: var(--text-light);">URL da foto da denúncia</small>
+      </div>
+
+      <button type="submit" class="btn-primary">💾 Salvar Alterações</button>
+    </form>
+
+    <p id="mensagem"></p>
+  </div>
+
+  <script>
+    async function carregarDenuncia() {
+      const params = new URLSearchParams(window.location.search);
+      const id = params.get("id");
+
+      if (!id) {
+        document.getElementById("mensagem").textContent = "❌ ID da denúncia não informado.";
+        document.getElementById("mensagem").style.color = '#ef4444';
+        return;
+      }
+
+      try {
+        const resposta = await fetch(`/api/denuncias/${id}`, { credentials: "include" });
+        
+        if (!resposta.ok) {
+          throw new Error("Erro ao carregar denúncia");
+        }
+
+        const denuncia = await resposta.json();
+
+        document.getElementById("id_denuncia").value = denuncia.id_denuncia;
+        document.getElementById("tipo_denuncia").value = denuncia.tipo_denuncia || "outros";
+        document.getElementById("descricao_denuncia").value = denuncia.descricao_denuncia || "";
+        document.getElementById("status_denuncia").value = denuncia.status_denuncia || "aberta";
+        document.getElementById("foto_denuncia").value = denuncia.foto_denuncia || "";
+      } catch (error) {
+        console.error("Erro ao carregar denúncia:", error);
+        document.getElementById("mensagem").textContent = "❌ Erro ao carregar dados da denúncia.";
+        document.getElementById("mensagem").style.color = '#ef4444';
+      }
+    }
+
+    document.getElementById("formEditarDenuncia").addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const submitBtn = e.target.querySelector('button[type="submit"]');
+      const originalText = submitBtn.textContent;
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = '<span class="loading"></span> Salvando...';
+
+      const id = document.getElementById("id_denuncia").value;
+      const dados = {
+        tipo_denuncia: document.getElementById("tipo_denuncia").value,
+        descricao_denuncia: document.getElementById("descricao_denuncia").value,
+        status_denuncia: document.getElementById("status_denuncia").value,
+        foto_denuncia: document.getElementById("foto_denuncia").value
+      };
+
+      try {
+        const resposta = await fetch(`/api/denuncias/${id}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(dados),
+          credentials: "include"
+        });
+
+        const mensagemEl = document.getElementById("mensagem");
+
+        if (resposta.ok) {
+          mensagemEl.textContent = "✅ Denúncia atualizada com sucesso! Redirecionando...";
+          mensagemEl.style.color = '#10b981';
+          
+          setTimeout(() => {
+            window.location.href = "/lista_denuncias.html";
+          }, 1500);
+        } else {
+          const erro = await resposta.json().catch(() => ({}));
+          mensagemEl.textContent = "❌ " + (erro.erro || "Erro ao atualizar denúncia.");
+          mensagemEl.style.color = '#ef4444';
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = originalText;
+        }
+      } catch (error) {
+        console.error("Erro:", error);
+        document.getElementById("mensagem").textContent = "❌ Erro de conexão com o servidor.";
+        document.getElementById("mensagem").style.color = '#ef4444';
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalText;
+      }
+    });
+
+    carregarDenuncia();
+  </script>
+
+</body>
+</html>
+
